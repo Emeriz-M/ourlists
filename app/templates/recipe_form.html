@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}{{ 'New recipe' if mode=='new' else 'Edit ' ~ v.name }} · Our Lists{% endblock %}
+{% block body %}
+<h1>{{ 'New recipe' if mode=='new' else 'Edit recipe' }}</h1>
+
+{# enctype is required - without it the browser posts the file NAME, not the file. #}
+<form class="card" method="post" enctype="multipart/form-data">
+  <label>Name</label>
+  <input type="text" name="name" value="{{ v.name }}" required autocomplete="off">
+
+  <div class="row2">
+    <div><label>Prep (minutes)</label><input type="number" name="prep_min" min="0" value="{{ v.prep_min }}"></div>
+    <div><label>Cook (minutes)</label><input type="number" name="cook_min" min="0" value="{{ v.cook_min }}"></div>
+    <div><label>Servings</label><input type="text" name="servings" value="{{ v.servings }}" placeholder="4 to 6 servings"></div>
+    <div><label>Rating</label>
+      <select name="rating">
+        <option value="0" {% if not v.rating|int %}selected{% endif %}>Unrated</option>
+        {% for n in range(1, 6) %}
+          <option value="{{ n }}" {% if v.rating|int == n %}selected{% endif %}>{{ '★' * n }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <div class="row2">
+    <div><label>Source</label><input type="text" name="source_name" value="{{ v.source_name }}"></div>
+    <div><label>Source URL</label><input type="text" name="source_url" value="{{ v.source_url }}"></div>
+  </div>
+
+  <label>Note</label>
+  <textarea name="note" style="min-height:70px">{{ v.note }}</textarea>
+
+  <label>Ingredients — one per line</label>
+  <textarea name="ingredients">{{ v.ingredients }}</textarea>
+
+  <label>Steps — leave a blank line between steps</label>
+  <textarea name="steps" style="min-height:180px">{{ v.steps }}</textarea>
+
+  {% if colls %}
+  <label>Collections</label>
+  <div class="picks">
+    {% for c in colls %}
+      <label class="pick"><input type="checkbox" name="coll" value="{{ c.id }}"
+        {% if c.id in selected %}checked{% endif %}> {{ c.name }}</label>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <label>…or add a new collection</label>
+  <input type="text" name="new_collection" value="" placeholder="Collection name" autocomplete="off">
+
+  <label>Photo</label>
+  {% if v.photo_file %}
+    <div class="row2" style="align-items:center">
+      <img class="thumb" src="{{ url_for('photo', fn=v.photo_file.split('/')[-1]) }}" alt="">
+      <label class="pick" style="flex:2"><input type="checkbox" name="remove_photo" value="1">
+        Remove this photo (the file itself is kept)</label>
+    </div>
+  {% endif %}
+  <input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/gif">
+  <label>…or paste an image address to download</label>
+  <input type="text" name="image_url" value="" placeholder="https://…/photo.jpg" autocomplete="off">
+  <p class="small muted" style="margin:6px 0 0">Either one replaces the current picture; the
+    uploaded file wins if you give both. Up to 12 MB for an upload, 8 MB for a download.
+    A download is checked against the actual file contents, not the address or what the
+    server calls it, and a failure leaves the rest of your edit saved.</p>
+
+  <p style="margin-top:14px">
+    <button class="go" type="submit">{{ 'Create recipe' if mode=='new' else 'Save changes' }}</button>
+    {% if mode == 'edit' %}
+      <a class="btnlink" href="{{ url_for('recipe_view', rid=rid) }}">Cancel</a>
+    {% else %}
+      <a class="btnlink" href="{{ url_for('recipes_view') }}">Cancel</a>
+    {% endif %}
+  </p>
+</form>
+
+{% if mode == 'edit' %}
+{# Two deliberate taps rather than a JavaScript confirm box: a modal dialog on a
+   phone is easy to dismiss by accident, and this leaves a visible trail of intent. #}
+<details class="card danger-zone">
+  <summary>Delete this recipe</summary>
+  <p class="small muted">Ingredients, steps and collection membership go with it. Meal-plan
+    entries keep the name. This cannot be undone.</p>
+  <form method="post" action="{{ url_for('recipe_delete', rid=rid) }}">
+    <button class="danger" type="submit">Delete “{{ v.name }}” permanently</button>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

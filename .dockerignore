@@ -1,0 +1,8 @@
+export/
+**/__pycache__/
+**/*.pyc
+app/data/
+*.db
+.git/
+DEPLOY.md
+README.md

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Lists · Our Lists{% endblock %}
+{% block body %}
+<h1>Lists</h1>
+{% for l in lists %}
+  <a class="tile" href="{{ url_for('list_view', lid=l.id) }}">
+    <span>{{ l.name }}</span>
+    <span class="n">{% if l.total %}{{ l.remaining }} of {{ l.total }} left{% else %}empty{% endif %}</span>
+  </a>
+{% endfor %}
+{% endblock %}

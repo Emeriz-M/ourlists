@@ -1,0 +1,9 @@
+# Personal data - never committed. The export archive is the household's AnyList
+# history and photos; the database is the live household state.
+export/
+app/data/
+*.db
+
+# Bytecode
+__pycache__/
+*.pyc

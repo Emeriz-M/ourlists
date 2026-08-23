@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Meal plan · Our Lists{% endblock %}
+{% block body %}
+{# %-d is a glibc extension that RAISES on Windows - build the date portably #}
+<h1>Week of {{ start.strftime('%b') }} {{ start.day }}{% if end.month != start.month %} – {{ end.strftime('%b') }} {{ end.day }}{% else %}–{{ end.day }}{% endif %}</h1>
+<div class="pager">
+  <a class="plain" href="{{ url_for('plan_view', w=prev) }}">← Prev</a>
+  <a class="plain" href="{{ url_for('plan_view') }}">This week</a>
+  <a class="plain" href="{{ url_for('plan_view', w=next) }}">Next →</a>
+</div>
+
+{% for d in days %}
+<div class="day {% if d.iso == today %}today{% endif %}">
+  <h3><span>{{ d.date.strftime('%A') }} <span class="muted">{{ d.date.strftime('%b') }} {{ d.date.day }}</span></span>
+      {% if d.iso == today %}<span class="muted small">today</span>{% endif %}</h3>
+
+  {% for e in d.events %}
+    <div class="ev">
+      <span>
+        {% if e.label %}<span class="lab">{{ e.label }}</span><br>{% endif %}
+        {% if e.recipe_id %}<a href="{{ url_for('recipe_view', rid=e.recipe_id) }}">{{ e.title }}</a>
+        {% else %}{{ e.title }}{% endif %}
+      </span>
+      <form method="post" action="{{ url_for('plan_delete', eid=e.id) }}">
+        <input type="hidden" name="week" value="{{ start }}">
+        <button class="x" type="submit" aria-label="Remove">×</button>
+      </form>
+    </div>
+  {% endfor %}
+
+  <details class="add">
+    <summary>Add</summary>
+    <form method="post" action="{{ url_for('plan_add') }}" style="margin-top:8px">
+      <input type="hidden" name="date" value="{{ d.iso }}">
+      <input type="hidden" name="week" value="{{ start }}">
+      <div class="row2">
+        <input type="text" name="title" placeholder="What are we eating?" autocomplete="off">
+        <select name="label">
+          <option value="">No label</option>
+          {% for l in labels %}<option value="{{ l.name }}">{{ l.name }}</option>{% endfor %}
+        </select>
+        <button class="go" type="submit">Add</button>
+      </div>
+      <p class="small muted" style="margin:6px 0 0">To plan a saved recipe, open it and use “Add to plan”, or type the name here.</p>
+    </form>
+  </details>
+</div>
+{% endfor %}
+{% endblock %}

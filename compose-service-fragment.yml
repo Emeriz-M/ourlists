@@ -1,0 +1,31 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# REFERENCE ONLY - THIS FILE IS NOT DEPLOYED AND `docker compose` NEVER READS IT.
+#
+# The NAS runs ONE SHARED docker-compose.yml at the root of the docker folder,
+# covering every containerised app. Paste the `ourlists:` block below into that
+# shared file's `services:` section, keeping its indentation.
+#
+# Editing this file changes nothing on the NAS. It exists so the service
+# definition is version-controlled next to the code it describes.
+# ─────────────────────────────────────────────────────────────────────────────
+
+  ourlists:
+    build: /volume1/docker/ourlists          # path to THIS project on the NAS
+    container_name: ourlists
+    restart: unless-stopped
+    ports:
+      - "8713:8713"                          # the app default; pick any free host port
+    volumes:
+      - /volume1/docker/ourlists/data:/data          # ourlists.db - the live state
+      # WRITABLE, and deliberately: photo upload on the recipe edit page needs it.
+      # The cost, accepted knowingly: an app with NO AUTHENTICATION can overwrite files
+      # in the image archive, so anyone who reaches the port can. That is the same
+      # trust boundary the rest of the app already sits behind (LAN + VPN).
+      # Uploaded photos are the one thing here NOT regenerable from an export - they
+      # exist only in this directory, so make sure your NAS backup covers it and do
+      # not move it outside the backed-up tree.
+      - /volume1/docker/ourlists/photos:/photos      # recipe images + uploads
+    environment:
+      - TZ=America/Los_Angeles
+      # OURLISTS_SECRET only signs flash messages; there are no sessions or logins.
+      # Omit it and a random one is generated per start, which is fine.

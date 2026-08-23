@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>{% block title %}Our Lists{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<script>
+// Pre-paint so a dark-mode load never flashes white. Must run before the stylesheet
+// is applied, and must tolerate storage being unavailable (private windows).
+(function(){try{var t=localStorage.getItem('ourlistsTheme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}})();
+</script>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="{{ url_for('lists_view') }}">Our&nbsp;Lists</a>
+  <nav>
+    <a href="{{ url_for('lists_view') }}" {% if request.endpoint in ('lists_view','list_view') %}class="on"{% endif %}>Lists</a>
+    <a href="{{ url_for('recipes_view') }}" {% if request.endpoint in ('recipes_view','recipe_view') %}class="on"{% endif %}>Recipes</a>
+    <a href="{{ url_for('plan_view') }}" {% if request.endpoint=='plan_view' %}class="on"{% endif %}>Plan</a>
+    <a href="{{ url_for('import_view') }}" {% if request.endpoint=='import_view' %}class="on"{% endif %}>Import</a>
+  </nav>
+  <button id="theme" type="button" aria-label="Toggle dark mode">◐</button>
+</header>
+
+{% with msgs = get_flashed_messages() %}
+  {% if msgs %}<div class="flash">{% for m in msgs %}<p>{{ m }}</p>{% endfor %}</div>{% endif %}
+{% endwith %}
+
+<main>{% block body %}{% endblock %}</main>
+
+<script>
+document.getElementById('theme').addEventListener('click',function(){
+  var cur=document.documentElement.getAttribute('data-theme');
+  var next = cur==='dark' ? 'light' : (cur==='light' ? 'dark'
+             : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'light' : 'dark'));
+  document.documentElement.setAttribute('data-theme',next);
+  try{localStorage.setItem('ourlistsTheme',next);}catch(e){}
+});
+</script>
+</body>
+</html>

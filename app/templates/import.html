@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Import a recipe · Our Lists{% endblock %}
+{% block body %}
+<h1>Import a recipe</h1>
+
+<form class="card" method="post">
+  <input type="hidden" name="action" value="fetch">
+  <label for="url">Recipe page address</label>
+  <div class="row2">
+    <input type="text" id="url" name="url" value="{{ url }}" placeholder="https://…" autocomplete="off">
+    <button class="go" type="submit">Fetch</button>
+  </div>
+  <p class="small muted" style="margin:8px 0 0">Reads the page’s own recipe data. Check it before saving — some sites are wrong or incomplete, and some block automated fetches entirely.</p>
+</form>
+
+{% if parsed %}
+{% if note %}<div class="flash"><p>{{ note }}</p></div>{% endif %}
+<form class="card" method="post" action="{{ url_for('import_save') }}">
+  <label>Name</label><input type="text" name="name" value="{{ parsed.name }}" required>
+  <div class="row2">
+    <div><label>Prep (minutes)</label><input type="number" name="prep_min" min="0" value="{{ (parsed.prep_seconds // 60) if parsed.prep_seconds else '' }}"></div>
+    <div><label>Cook (minutes)</label><input type="number" name="cook_min" min="0" value="{{ (parsed.cook_seconds // 60) if parsed.cook_seconds else '' }}"></div>
+    <div><label>Servings</label><input type="text" name="servings" value="{{ parsed.servings }}"></div>
+  </div>
+  <div class="row2">
+    <div><label>Source</label><input type="text" name="source_name" value="{{ parsed.source_name }}"></div>
+    <div><label>Source URL</label><input type="text" name="source_url" value="{{ parsed.source_url }}"></div>
+  </div>
+  <label>Note</label><textarea name="note" style="min-height:70px">{{ parsed.note }}</textarea>
+  <label>Ingredients — one per line ({{ parsed.ingredients|length }} found)</label>
+  <textarea name="ingredients">{% for i in parsed.ingredients %}{{ i }}
+{% endfor %}</textarea>
+  <label>Steps — one per line ({{ parsed.steps|length }} found)</label>
+  <textarea name="steps">{% for s in parsed.steps %}{{ s }}
+{% endfor %}</textarea>
+  {% if parsed.image_url %}
+  <label>Photo</label>
+  <label class="pick"><input type="checkbox" name="want_image" value="1" checked>
+    Download the photo from this page</label>
+  <input type="hidden" name="found_image_url" value="{{ parsed.image_url }}">
+  <p class="small muted" style="margin:6px 0 0">Fetches
+    <span class="muted">{{ parsed.image_url[:80] }}{% if parsed.image_url|length > 80 %}…{% endif %}</span>.
+    Untick and nothing is requested. If the download fails the recipe still saves and the
+    message says why.</p>
+  {% endif %}
+  <p style="margin-top:12px"><button class="go" type="submit">Save recipe</button></p>
+</form>
+{% endif %}
+{% endblock %}

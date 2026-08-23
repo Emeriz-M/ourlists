@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Recipes · Our Lists{% endblock %}
+{% block body %}
+<h1>Recipes <span class="muted small">{{ "{:,}".format(total) }}</span></h1>
+<p><a class="btnlink" href="{{ url_for('recipe_new') }}">+ New recipe</a></p>
+
+<form class="card" method="get">
+  <div class="row2">
+    <input type="text" name="q" value="{{ term }}" placeholder="Search name, ingredients, steps…" autocomplete="off">
+    <select name="c">
+      <option value="">All collections</option>
+      {% for c in colls %}<option value="{{ c.id }}" {% if c.id==coll %}selected{% endif %}>{{ c.name }} ({{ c.n }})</option>{% endfor %}
+    </select>
+    <button class="go" type="submit">Search</button>
+  </div>
+  {% if term or coll %}<p class="small" style="margin:8px 0 0"><a href="{{ url_for('recipes_view') }}">Clear filters</a></p>{% endif %}
+</form>
+
+{% if not recipes %}<p class="muted">No recipes match.</p>{% endif %}
+<div class="rgrid">
+  {% for r in recipes %}
+    <a class="rcard" href="{{ url_for('recipe_view', rid=r.id) }}">
+      {% if r.photo_file %}<img src="{{ url_for('photo', fn=r.photo_file.split('/')[-1]) }}" alt="" loading="lazy">
+      {% else %}<img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="">{% endif %}
+      <div class="t">{{ r.name }}</div>
+    </a>
+  {% endfor %}
+</div>
+
+{% if pages > 1 %}
+<div class="pager">
+  {% if page > 1 %}<a class="plain" href="{{ url_for('recipes_view', q=term, c=coll, p=page-1) }}">← Prev</a>{% endif %}
+  <span class="muted small">Page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}<a class="plain" href="{{ url_for('recipes_view', q=term, c=coll, p=page+1) }}">Next →</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

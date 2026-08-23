@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{{ lst.name }} · Our Lists{% endblock %}
+{% block body %}
+<h1>{{ lst.name }}</h1>
+
+<form class="card" method="post" action="{{ url_for('item_add', lid=lst.id) }}">
+  <div class="row2">
+    <input type="text" name="name" placeholder="Add an item" required autocomplete="off">
+    <select name="category">
+      <option value="">Category…</option>
+      {% for c in cats %}<option value="{{ c.slug }}">{{ c.name }}</option>{% endfor %}
+    </select>
+    <button class="go" type="submit">Add</button>
+  </div>
+</form>
+
+{% for cat, items in groups %}
+  <div class="cat">{{ cat }}</div>
+  {% for i in items %}
+    <div class="item">
+      <form class="t" method="post" action="{{ url_for('item_toggle', iid=i.id) }}">
+        <button class="row" type="submit"><span class="box"></span>
+          <span>{{ i.name }}{% if i.details %}<span class="det"> — {{ i.details }}</span>{% endif %}</span>
+        </button>
+      </form>
+      <form method="post" action="{{ url_for('item_delete', iid=i.id) }}">
+        <button class="x" type="submit" aria-label="Delete">×</button>
+      </form>
+    </div>
+  {% endfor %}
+{% else %}
+  <p class="muted">Nothing left to buy.</p>
+{% endfor %}
+
+{% if done %}
+  <div class="cat">In the cart ({{ done|length }})</div>
+  {% for i in done %}
+    <div class="item done">
+      <form class="t" method="post" action="{{ url_for('item_toggle', iid=i.id) }}">
+        <button class="row" type="submit"><span class="box"></span><span>{{ i.name }}</span></button>
+      </form>
+      <form method="post" action="{{ url_for('item_delete', iid=i.id) }}">
+        <button class="x" type="submit" aria-label="Delete">×</button>
+      </form>
+    </div>
+  {% endfor %}
+  <form method="post" action="{{ url_for('list_clear', lid=lst.id) }}" style="margin-top:10px">
+    <button class="plain" type="submit">Clear {{ done|length }} checked</button>
+  </form>
+{% endif %}
+{% endblock %}

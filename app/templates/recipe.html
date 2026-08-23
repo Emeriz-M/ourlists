@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ r.name }} · Our Lists{% endblock %}
+{% block body %}
+<h1>{{ r.name }}</h1>
+<p><a class="btnlink" href="{{ url_for('recipe_edit', rid=r.id) }}">Edit recipe</a></p>
+{% if r.photo_file %}<img class="hero" src="{{ url_for('photo', fn=r.photo_file.split('/')[-1]) }}" alt="">{% endif %}
+
+<div class="chips">
+  {% if r.prep_seconds %}<span class="chip">Prep {{ r.prep_seconds|mins }}</span>{% endif %}
+  {% if r.cook_seconds %}<span class="chip">Cook {{ r.cook_seconds|mins }}</span>{% endif %}
+  {% if r.servings %}<span class="chip">Serves {{ r.servings }}</span>{% endif %}
+  {% if r.rating %}<span class="chip">{{ '★' * r.rating }}</span>{% endif %}
+  {% for c in colls %}<a class="chip" href="{{ url_for('recipes_view', c=c.id) }}">{{ c.name }}</a>{% endfor %}
+</div>
+{% if r.source_url %}<p class="small muted">From <a href="{{ r.source_url }}" rel="noopener noreferrer" target="_blank">{{ r.source_name or r.source_url }}</a></p>{% endif %}
+{% if r.note %}<div class="card">{{ r.note }}</div>{% endif %}
+
+<form class="card" method="post" action="{{ url_for('recipe_to_list', rid=r.id) }}">
+  <h2 style="margin-top:0">Ingredients <span class="muted small">({{ ingredients|length }})</span></h2>
+  <ul class="ing">
+    {% for i in ingredients %}
+      <li><input type="checkbox" name="ing" value="{{ i.id }}" id="i{{ i.id }}" checked>
+          <label for="i{{ i.id }}" style="margin:0;color:var(--ink);font-size:1rem">{{ i.raw }}</label></li>
+    {% endfor %}
+  </ul>
+  {% if ingredients and all_lists %}
+  <div class="row2" style="margin-top:12px">
+    <select name="list_id">{% for l in all_lists %}<option value="{{ l.id }}">{{ l.name }}</option>{% endfor %}</select>
+    <button class="go" type="submit">Add checked to list</button>
+  </div>
+  {% endif %}
+</form>
+
+{% if steps %}
+<h2>Method</h2>
+<ol class="steps">{% for s in steps %}<li>{{ s.text }}</li>{% endfor %}</ol>
+{% endif %}
+
+{% if planned %}
+<h2>Last planned</h2>
+<table>{% for p in planned %}<tr><td>{{ p.date }}</td><td class="muted">{{ p.label or '' }}</td></tr>{% endfor %}</table>
+{% endif %}
+{% endblock %}
