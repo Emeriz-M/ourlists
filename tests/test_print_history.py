@@ -202,6 +202,58 @@ ipl.main(["x", src, "--apply", "--replace"])
 check("--replace works on an untouched list with no recorded counts",
       rows("SELECT COUNT(*) FROM lists WHERE name='To print'")[0][0] == 1)
 
+# 8. edit and reorder
+fresh()
+for nm, ev in [("a", None), ("b", None), ("c", None), ("d", None), ("n1", "Nut"), ("n2", "Nut")]:
+    client.post("/list/prn/add", data={"name": nm, "event": ev or ""})
+ID = {r[0]: r[1] for r in rows("SELECT name, id FROM list_items WHERE list_id='prn'")}
+
+
+def order(ev=None):
+    sql = "SELECT name FROM list_items WHERE list_id='prn' AND checked=0 AND event IS ? ORDER BY position, id"
+    return [r[0] for r in rows(sql, ev)]
+
+
+page = client.get("/list/prn").get_data(as_text=True)
+check("list rows carry an edit button", page.count('aria-label="Edit"') == 6)
+ed = client.get("/item/%d/edit" % ID["c"]).get_data(as_text=True)
+check("edit page shows fields and position", 'name="event"' in ed and "Position 3 of 4 in General" in ed)
+client.post("/item/%d/move" % ID["c"], data={"to": "top"})
+check("move to top", order() == ["c", "a", "b", "d"])
+client.post("/item/%d/move" % ID["a"], data={"to": "bottom"})
+check("move to bottom", order() == ["c", "b", "d", "a"])
+client.post("/item/%d/move" % ID["d"], data={"to": "up"})
+check("move up", order() == ["c", "d", "b", "a"])
+client.post("/item/%d/move" % ID["c"], data={"to": "down"})
+check("move down", order() == ["d", "c", "b", "a"])
+client.post("/item/%d/move" % ID["d"], data={"to": "up"})
+check("up at the top stays put", order() == ["d", "c", "b", "a"])
+check("other group untouched by moves", order("Nut") == ["n1", "n2"])
+page = client.get("/list/prn").get_data(as_text=True)
+check("list page shows the new order", page.find(">d<") < page.find(">c<") < page.find(">b<") < page.find(">a<")
+      or [m for m in re.findall(r"<span>(\w+)", page) if m in "abcd"][:4] == ["d", "c", "b", "a"])
+client.post("/item/%d/edit" % ID["b"], data={"name": "b2", "details": "red", "event": "Nut"})
+r = rows("SELECT name, details, event FROM list_items WHERE id=?", ID["b"])[0]
+check("edit saves name, notes and event", tuple(r) == ("b2", "red", "Nut"))
+check("changed event lands at the bottom of the new group", order("Nut") == ["n1", "n2", "b2"])
+client.post("/item/%d/toggle" % ID["a"])
+before = rows("SELECT checked, checked_at FROM list_items WHERE id=?", ID["a"])[0]
+client.post("/item/%d/edit" % ID["a"], data={"name": "a", "details": "added after printing", "event": ""})
+after = rows("SELECT checked, checked_at, details FROM list_items WHERE id=?", ID["a"])[0]
+check("editing a printed item keeps its tick and date", tuple(after[:2]) == tuple(before) and after[2] == "added after printing")
+check("a printed item cannot be moved", client.post("/item/%d/move" % ID["a"], data={"to": "top"}).status_code == 400)
+client.post("/item/%d/edit" % ID["d"], data={"name": "  ", "details": "x"})
+check("blank name refused, nothing changed", rows("SELECT name, details FROM list_items WHERE id=?", ID["d"])[0][0] == "d")
+check("bad move target refused", client.post("/item/%d/move" % ID["d"], data={"to": "sideways"}).status_code == 400)
+# shopping list: edit category, reorder within the category
+client.post("/list/shop/add", data={"name": "x1"}); client.post("/list/shop/add", data={"name": "x2"})
+x2 = rows("SELECT id FROM list_items WHERE name='x2'")[0][0]
+client.post("/item/%d/move" % x2, data={"to": "top"})
+check("shopping list reorders within its group",
+      [r[0] for r in rows("SELECT name FROM list_items WHERE list_id='shop' ORDER BY position")] == ["x2", "x1"])
+ed = client.get("/item/%d/edit" % x2).get_data(as_text=True)
+check("shopping edit page offers category, not event", 'name="category"' in ed and 'name="event"' not in ed)
+
 # 7. control: this must fail, proving FAIL is reported
 check("CONTROL (expected to fail)", False)
 

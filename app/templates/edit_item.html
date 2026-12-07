@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Edit {{ it.name }} · Our Lists{% endblock %}
+{% block body %}
+<h1>Edit item</h1>
+<p><a href="{{ url_for('list_view', lid=lst.id) }}">Back to {{ lst.name }}</a></p>
+
+<form class="card" method="post" action="{{ url_for('item_edit', iid=it.id) }}">
+  <p><label>Name<br><input type="text" name="name" value="{{ it.name }}" required autocomplete="off" style="width:100%"></label></p>
+  <p><label>Notes<br><input type="text" name="details" value="{{ it.details or '' }}" autocomplete="off" style="width:100%"></label></p>
+  {% if lst.keep_history %}
+  <p><label>Event (blank = General)<br>
+    <input type="text" name="event" value="{{ it.event or '' }}" list="events" autocomplete="off" style="width:100%"></label>
+    <datalist id="events">{% for e in events %}<option value="{{ e }}">{% endfor %}</datalist></p>
+  {% else %}
+  <p><label>Category<br><select name="category" style="width:100%">
+    <option value="">Uncategorised</option>
+    {% for c in cats %}<option value="{{ c.slug }}" {% if c.slug == it.category_slug %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+  </select></label></p>
+  {% endif %}
+  {% if it.checked %}
+  <p class="muted">{% if lst.keep_history %}Printed {{ it.checked_at[:10] if it.checked_at else "before dates were kept" }}; editing keeps that date.{% else %}Ticked.{% endif %}</p>
+  {% endif %}
+  <button class="go" type="submit">Save</button>
+</form>
+
+{% if idx is not none %}
+<div class="card">
+  <p class="muted">Position {{ idx + 1 }} of {{ count }} in {% if lst.keep_history %}{{ it.event or "General" }}{% else %}its group{% endif %}.</p>
+  <div class="row2">
+    {% for to, label in [("top", "Move to top"), ("up", "Up"), ("down", "Down"), ("bottom", "Move to bottom")] %}
+    <form method="post" action="{{ url_for('item_move', iid=it.id) }}" style="margin:0">
+      <input type="hidden" name="to" value="{{ to }}">
+      <button class="plain" type="submit" style="width:100%">{{ label }}</button>
+    </form>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

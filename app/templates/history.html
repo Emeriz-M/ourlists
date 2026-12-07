@@ -23,6 +23,7 @@
           <span>{{ i.name }}{% if i.details %}<span class="det"> — {{ i.details }}</span>{% endif %}{% if i.event %}<span class="det"> · {{ i.event }}</span>{% endif %}{% if i.checked_at %}<span class="det"> ({{ i.checked_at[:10] }})</span>{% endif %}</span>
         </button>
       </form>
+      <a class="x" href="{{ url_for('item_edit', iid=i.id) }}" aria-label="Edit">&#9998;</a>
     </div>
   {% endfor %}
 {% else %}

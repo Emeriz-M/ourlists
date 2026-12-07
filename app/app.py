@@ -383,6 +383,86 @@ def item_toggle(iid):
     return redirect(url_for("list_view", lid=row["list_id"]))
 
 
+def _item_and_list(iid):
+    it = one("SELECT * FROM list_items WHERE id=?", iid)
+    if not it:
+        abort(404)
+    return it, one("SELECT * FROM lists WHERE id=?", it["list_id"])
+
+
+def _group_siblings(it, lst):
+    """The items shown in the same group as `it`, in display order.
+
+    A history list groups open items by event; a shopping list by category. Ticked
+    items are not reordered (a history list orders them by date), so only open items
+    have siblings."""
+    key = "event" if lst["keep_history"] else "category_slug"
+    return q("""SELECT id, position FROM list_items WHERE list_id=? AND checked=0
+                AND %s IS ? ORDER BY position, id""" % key, it["list_id"], it[key])
+
+
+@app.route("/item/<int:iid>/edit", methods=["GET", "POST"])
+def item_edit(iid):
+    """Change an item's name, notes and event (history list) or category (shopping list).
+
+    Never touches checked or checked_at: editing a printed item keeps its print date."""
+    it, lst = _item_and_list(iid)
+    if request.method == "POST":
+        name = (request.form.get("name") or "").strip()
+        if not name:
+            flash("An item needs a name; nothing was changed.")
+            return redirect(url_for("item_edit", iid=iid))
+        details = (request.form.get("details") or "").strip() or None
+        if lst["keep_history"]:
+            group_col, new = "event", (request.form.get("event") or "").strip() or None
+        else:
+            group_col, new = "category_slug", request.form.get("category") or None
+        with db.tx() as con:
+            con.execute("UPDATE list_items SET name=?, details=? WHERE id=?", (name, details, iid))
+            if new != it[group_col]:
+                # a new group: the item lands at the bottom of it
+                pos = con.execute("SELECT COALESCE(MAX(position),0)+1 FROM list_items WHERE list_id=?",
+                                  (it["list_id"],)).fetchone()[0]
+                con.execute("UPDATE list_items SET %s=?, position=? WHERE id=?" % group_col, (new, pos, iid))
+        flash("Saved.")
+        return redirect(url_for("list_view", lid=it["list_id"]))
+    sibs = [] if it["checked"] else _group_siblings(it, lst)
+    idx = next((k for k, s in enumerate(sibs) if s["id"] == iid), None)
+    events = [r["event"] for r in q("""SELECT event, MIN(position) p FROM list_items WHERE list_id=?
+                                       AND event IS NOT NULL GROUP BY event ORDER BY p""", it["list_id"])]
+    cats = q("SELECT slug,name FROM categories ORDER BY position")
+    return render_template("edit_item.html", it=it, lst=lst, events=events, cats=cats,
+                           idx=idx, count=len(sibs))
+
+
+@app.route("/item/<int:iid>/move", methods=["POST"])
+def item_move(iid):
+    """Move an open item to the top, up one, down one, or to the bottom of its group.
+
+    The group's own position numbers are reshuffled among themselves, so no other
+    group, and no ticked item, changes order."""
+    it, lst = _item_and_list(iid)
+    if it["checked"]:
+        abort(400)
+    sibs = _group_siblings(it, lst)
+    ids = [s["id"] for s in sibs]
+    slots = sorted(s["position"] for s in sibs)
+    k = ids.index(iid)
+    to = {"top": 0, "up": max(k - 1, 0), "down": min(k + 1, len(ids) - 1),
+          "bottom": len(ids) - 1}.get(request.form.get("to"))
+    if to is None:
+        abort(400)
+    ids.insert(to, ids.pop(k))
+    if len(set(slots)) != len(slots):
+        # duplicate positions (possible in old data) cannot hold an order: renumber the group
+        base = slots[0]
+        slots = list(range(base, base + len(slots)))
+    with db.tx() as con:
+        for item_id, pos in zip(ids, slots):
+            con.execute("UPDATE list_items SET position=? WHERE id=?", (pos, item_id))
+    return redirect(url_for("item_edit", iid=iid))
+
+
 @app.route("/item/<int:iid>/delete", methods=["POST"])
 def item_delete(iid):
     row = one("""SELECT li.list_id, li.checked, l.keep_history FROM list_items li

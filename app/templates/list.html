@@ -29,6 +29,7 @@
           <span>{{ i.name }}{% if i.details %}<span class="det"> — {{ i.details }}</span>{% endif %}</span>
         </button>
       </form>
+      <a class="x" href="{{ url_for('item_edit', iid=i.id) }}" aria-label="Edit">&#9998;</a>
       <form method="post" action="{{ url_for('item_delete', iid=i.id) }}">
         <button class="x" type="submit" aria-label="Delete">×</button>
       </form>
@@ -48,6 +49,7 @@
             <span>{{ i.name }}<span class="det"> — {{ i.checked_at[:10] if i.checked_at else "before dates were kept" }}{% if i.event %} · {{ i.event }}{% endif %}</span></span>
           </button>
         </form>
+        <a class="x" href="{{ url_for('item_edit', iid=i.id) }}" aria-label="Edit">&#9998;</a>
       </div>
     {% endfor %}
     <p style="margin-top:10px"><a href="{{ url_for('list_history', lid=lst.id) }}">History: all {{ done_total }} printed</a></p>
@@ -59,6 +61,7 @@
       <form class="t" method="post" action="{{ url_for('item_toggle', iid=i.id) }}">
         <button class="row" type="submit"><span class="box"></span><span>{{ i.name }}</span></button>
       </form>
+      <a class="x" href="{{ url_for('item_edit', iid=i.id) }}" aria-label="Edit">&#9998;</a>
       <form method="post" action="{{ url_for('item_delete', iid=i.id) }}">
         <button class="x" type="submit" aria-label="Delete">×</button>
       </form>
