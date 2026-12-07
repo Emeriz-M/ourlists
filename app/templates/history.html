@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ lst.name }} history · Our Lists{% endblock %}
+{% block body %}
+<h1>{{ lst.name }}: history</h1>
+<p><a href="{{ url_for('list_view', lid=lst.id) }}">Back to the list</a></p>
+
+<form class="card" method="get" action="{{ url_for('list_history', lid=lst.id) }}">
+  <div class="row2">
+    <input type="search" name="q" value="{{ term }}" placeholder="Filter printed items" autocomplete="off">
+    <button class="go" type="submit">Filter</button>
+  </div>
+</form>
+
+<p class="muted">{{ n }} printed{% if term %} matching “{{ term }}”{% endif %}.  Tap an item to untick it if it was a mistake.</p>
+
+{% for label, items in months %}
+  <div class="cat">{{ label }}</div>
+  {% for i in items %}
+    <div class="item done">
+      <form class="t" method="post" action="{{ url_for('item_toggle', iid=i.id) }}">
+        <input type="hidden" name="back" value="history">
+        <button class="row" type="submit"><span class="box"></span>
+          <span>{{ i.name }}{% if i.details %}<span class="det"> — {{ i.details }}</span>{% endif %}{% if i.checked_at %}<span class="det"> ({{ i.checked_at[:10] }})</span>{% endif %}</span>
+        </button>
+      </form>
+    </div>
+  {% endfor %}
+{% else %}
+  <p class="muted">Nothing printed{% if term %} matches that{% endif %}.</p>
+{% endfor %}
+{% endblock %}

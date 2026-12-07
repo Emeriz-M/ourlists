@@ -88,7 +88,10 @@ CREATE TABLE lists (
     id       TEXT PRIMARY KEY,
     name     TEXT NOT NULL,
     position INTEGER NOT NULL DEFAULT 0,
-    is_archived INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0,1))
+    is_archived INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0,1)),
+    -- 1 = a history list (the print queue): ticked items are kept with their date,
+    -- never cleared in bulk or deleted. 0 = an ordinary shopping list.
+    keep_history INTEGER NOT NULL DEFAULT 0 CHECK (keep_history IN (0,1))
 );
 
 -- Store-aisle categories. Their ORDER is the point: it decides the walking order
@@ -110,7 +113,9 @@ CREATE TABLE list_items (
     position      INTEGER NOT NULL DEFAULT 0,
     -- provenance for "add recipe ingredients to a list": lets the UI group and undo
     from_recipe_id TEXT REFERENCES recipes(id) ON DELETE SET NULL,
-    created_at    TEXT NOT NULL
+    created_at    TEXT NOT NULL,
+    -- when the item was ticked; NULL when unticked, or ticked before this column existed
+    checked_at    TEXT
 );
 CREATE INDEX idx_items_list ON list_items(list_id, checked, position);
 

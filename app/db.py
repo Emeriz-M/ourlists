@@ -6,6 +6,28 @@ from flask import g
 
 DB_PATH = os.environ.get("OURLISTS_DB", os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "ourlists.db"))
 
+# Columns added after the first deploy. (table, column, definition). Additive only.
+HISTORY_COLUMNS = [
+    ("lists", "keep_history", "INTEGER NOT NULL DEFAULT 0 CHECK (keep_history IN (0,1))"),
+    ("list_items", "checked_at", "TEXT"),
+]
+
+
+def ensure_history_columns(path):
+    """Add any missing HISTORY_COLUMNS; return the names added. Safe to run every start."""
+    con = sqlite3.connect(path)
+    added = []
+    try:
+        for table, col, ddl in HISTORY_COLUMNS:
+            have = {r[1] for r in con.execute("PRAGMA table_info(%s)" % table)}
+            if col not in have:
+                con.execute("ALTER TABLE %s ADD COLUMN %s %s" % (table, col, ddl))
+                added.append("%s.%s" % (table, col))
+        con.commit()
+    finally:
+        con.close()
+    return added
+
 
 def get_db():
     if "db" not in g:

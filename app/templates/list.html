@@ -6,16 +6,20 @@
 <form class="card" method="post" action="{{ url_for('item_add', lid=lst.id) }}">
   <div class="row2">
     <input type="text" name="name" placeholder="Add an item" required autocomplete="off">
+    {% if lst.keep_history %}
+    <input type="text" name="details" placeholder="Notes (colours, count…)" autocomplete="off">
+    {% else %}
     <select name="category">
       <option value="">Category…</option>
       {% for c in cats %}<option value="{{ c.slug }}">{{ c.name }}</option>{% endfor %}
     </select>
+    {% endif %}
     <button class="go" type="submit">Add</button>
   </div>
 </form>
 
 {% for cat, items in groups %}
-  <div class="cat">{{ cat }}</div>
+  {% if not lst.keep_history %}<div class="cat">{{ cat }}</div>{% endif %}
   {% for i in items %}
     <div class="item">
       <form class="t" method="post" action="{{ url_for('item_toggle', iid=i.id) }}">
@@ -29,10 +33,24 @@
     </div>
   {% endfor %}
 {% else %}
-  <p class="muted">Nothing left to buy.</p>
+  <p class="muted">{% if lst.keep_history %}Nothing waiting to print.{% else %}Nothing left to buy.{% endif %}</p>
 {% endfor %}
 
-{% if done %}
+{% if lst.keep_history %}
+  {% if done %}
+    <div class="cat">Printed ({{ done_total }})</div>
+    {% for i in done %}
+      <div class="item done">
+        <form class="t" method="post" action="{{ url_for('item_toggle', iid=i.id) }}">
+          <button class="row" type="submit"><span class="box"></span>
+            <span>{{ i.name }}<span class="det"> — {{ i.checked_at[:10] if i.checked_at else "before dates were kept" }}</span></span>
+          </button>
+        </form>
+      </div>
+    {% endfor %}
+    <p style="margin-top:10px"><a href="{{ url_for('list_history', lid=lst.id) }}">History: all {{ done_total }} printed</a></p>
+  {% endif %}
+{% elif done %}
   <div class="cat">In the cart ({{ done|length }})</div>
   {% for i in done %}
     <div class="item done">

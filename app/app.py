@@ -306,8 +306,39 @@ def list_view(lid):
             if not groups or groups[-1][0] != r["cat_name"]:
                 groups.append((r["cat_name"], []))
             groups[-1][1].append(r)
+    done_total = len(done)
+    if lst["keep_history"]:
+        # newest print first; items ticked before dates were kept sort last, in list order
+        # (sorted() is stable under reverse=True, so equal keys keep their order)
+        done = sorted(done, key=lambda r: r["checked_at"] or "", reverse=True)[:HISTORY_RECENT]
     cats = q("SELECT slug,name FROM categories ORDER BY position")
-    return render_template("list.html", lst=lst, groups=groups, done=done, cats=cats)
+    return render_template("list.html", lst=lst, groups=groups, done=done, cats=cats,
+                           done_total=done_total)
+
+
+HISTORY_RECENT = 10   # printed items shown on a history list's own page; the rest on History
+
+
+@app.route("/list/<lid>/history")
+def list_history(lid):
+    """Every ticked item on a history list, newest first, grouped by month, filterable."""
+    lst = one("SELECT * FROM lists WHERE id=?", lid)
+    if not lst or not lst["keep_history"]:
+        abort(404)
+    term = (request.args.get("q") or "").strip()
+    sql = "SELECT * FROM list_items WHERE list_id=? AND checked=1"
+    args = [lid]
+    if term:
+        sql += " AND (name LIKE ? OR COALESCE(details,'') LIKE ?)"
+        args += ["%" + term + "%"] * 2
+    rows = q(sql + " ORDER BY checked_at IS NULL, checked_at DESC, position", *args)
+    months = []
+    for r in rows:
+        label = r["checked_at"][:7] if r["checked_at"] else "Before dates were kept"
+        if not months or months[-1][0] != label:
+            months.append((label, []))
+        months[-1][1].append(r)
+    return render_template("history.html", lst=lst, months=months, term=term, n=len(rows))
 
 
 @app.route("/list/<lid>/add", methods=["POST"])
@@ -326,21 +357,38 @@ def item_toggle(iid):
     row = one("SELECT list_id, checked FROM list_items WHERE id=?", iid)
     if not row:
         abort(404)
-    run("UPDATE list_items SET checked=? WHERE id=?", 0 if row["checked"] else 1, iid)
+    if row["checked"]:
+        run("UPDATE list_items SET checked=0, checked_at=NULL WHERE id=?", iid)
+    else:
+        run("UPDATE list_items SET checked=1, checked_at=? WHERE id=?", now(), iid)
+    back = request.form.get("back")
+    if back == "history":
+        return redirect(url_for("list_history", lid=row["list_id"]))
     return redirect(url_for("list_view", lid=row["list_id"]))
 
 
 @app.route("/item/<int:iid>/delete", methods=["POST"])
 def item_delete(iid):
-    row = one("SELECT list_id FROM list_items WHERE id=?", iid)
+    row = one("""SELECT li.list_id, li.checked, l.keep_history FROM list_items li
+                 JOIN lists l ON l.id=li.list_id WHERE li.id=?""", iid)
     if not row:
         abort(404)
+    if row["keep_history"] and row["checked"]:
+        # history is the point of this list: a printed item is never deleted
+        flash("Printed items are kept as history. Untick it first if it was a mistake.")
+        return redirect(url_for("list_view", lid=row["list_id"]))
     run("DELETE FROM list_items WHERE id=?", iid)
     return redirect(url_for("list_view", lid=row["list_id"]))
 
 
 @app.route("/list/<lid>/clear-checked", methods=["POST"])
 def list_clear(lid):
+    lst = one("SELECT keep_history FROM lists WHERE id=?", lid)
+    if not lst:
+        abort(404)
+    if lst["keep_history"]:
+        flash("This list keeps its history; nothing was cleared.")
+        return redirect(url_for("list_view", lid=lid))
     n = run("DELETE FROM list_items WHERE list_id=? AND checked=1", lid).rowcount
     flash("Cleared %d checked item%s." % (n, "" if n == 1 else "s"))
     return redirect(url_for("list_view", lid=lid))

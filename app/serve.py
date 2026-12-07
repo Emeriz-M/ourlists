@@ -41,6 +41,18 @@ def ensure_indexes():
         con.close()
 
 
+def ensure_history_columns():
+    """Add the print-history columns to a database built before they existed.
+
+    Additive only (ALTER TABLE ... ADD COLUMN), and only when a column is missing, so
+    every start after the first is a no-op and no existing row changes. Unlike the
+    index above this IS fatal on failure: the list pages read these columns.
+    """
+    added = db.ensure_history_columns(db.DB_PATH)
+    if added:
+        print("Our Lists: added column(s) %s (one-off; print history)" % ", ".join(added), flush=True)
+
+
 def preflight():
     """Return a problem description, or None when the database is usable."""
     path = db.DB_PATH
@@ -66,6 +78,7 @@ if __name__ == "__main__":
         sys.exit(1)
 
     ensure_indexes()
+    ensure_history_columns()
 
     from waitress import serve
     port = int(os.environ.get("OURLISTS_PORT", "8713"))
