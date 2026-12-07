@@ -115,7 +115,9 @@ CREATE TABLE list_items (
     from_recipe_id TEXT REFERENCES recipes(id) ON DELETE SET NULL,
     created_at    TEXT NOT NULL,
     -- when the item was ticked; NULL when unticked, or ticked before this column existed
-    checked_at    TEXT
+    checked_at    TEXT,
+    -- history lists: the event an item is printed for (NULL = general)
+    event         TEXT
 );
 CREATE INDEX idx_items_list ON list_items(list_id, checked, position);
 

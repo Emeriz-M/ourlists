@@ -307,13 +307,28 @@ def list_view(lid):
                 groups.append((r["cat_name"], []))
             groups[-1][1].append(r)
     done_total = len(done)
+    events = []
     if lst["keep_history"]:
+        # open items grouped by event: General (no event) first, then each event in the
+        # order its first item was added; within a group, list order
+        open_items = [r for g in groups for r in g[1]]
+        open_items.sort(key=lambda r: (r["position"], r["id"]))
+        groups = []
+        for r in sorted(open_items, key=lambda r: r["event"] is not None):
+            label = r["event"] or "General"
+            g = next((g for g in groups if g[0] == label), None)
+            if g is None:
+                g = (label, []); groups.append(g)
+            g[1].append(r)
+        events = [r["event"] for r in q("""SELECT event, MIN(position) p FROM list_items
+                                           WHERE list_id=? AND event IS NOT NULL
+                                           GROUP BY event ORDER BY p""", lid)]
         # newest print first; items ticked before dates were kept sort last, in list order
         # (sorted() is stable under reverse=True, so equal keys keep their order)
         done = sorted(done, key=lambda r: r["checked_at"] or "", reverse=True)[:HISTORY_RECENT]
     cats = q("SELECT slug,name FROM categories ORDER BY position")
     return render_template("list.html", lst=lst, groups=groups, done=done, cats=cats,
-                           done_total=done_total)
+                           done_total=done_total, events=events)
 
 
 HISTORY_RECENT = 10   # printed items shown on a history list's own page; the rest on History
@@ -329,8 +344,8 @@ def list_history(lid):
     sql = "SELECT * FROM list_items WHERE list_id=? AND checked=1"
     args = [lid]
     if term:
-        sql += " AND (name LIKE ? OR COALESCE(details,'') LIKE ?)"
-        args += ["%" + term + "%"] * 2
+        sql += " AND (name LIKE ? OR COALESCE(details,'') LIKE ? OR COALESCE(event,'') LIKE ?)"
+        args += ["%" + term + "%"] * 3
     rows = q(sql + " ORDER BY checked_at IS NULL, checked_at DESC, position", *args)
     months = []
     for r in rows:
@@ -345,10 +360,11 @@ def list_history(lid):
 def item_add(lid):
     name = (request.form.get("name") or "").strip()
     if name:
-        run("""INSERT INTO list_items(list_id,name,details,category_slug,checked,position,created_at)
-               VALUES(?,?,?,?,0,(SELECT COALESCE(MAX(position),0)+1 FROM list_items WHERE list_id=?),?)""",
+        run("""INSERT INTO list_items(list_id,name,details,category_slug,checked,position,created_at,event)
+               VALUES(?,?,?,?,0,(SELECT COALESCE(MAX(position),0)+1 FROM list_items WHERE list_id=?),?,?)""",
             lid, name, (request.form.get("details") or "").strip() or None,
-            request.form.get("category") or None, lid, now())
+            request.form.get("category") or None, lid, now(),
+            (request.form.get("event") or "").strip() or None)
     return redirect(url_for("list_view", lid=lid))
 
 

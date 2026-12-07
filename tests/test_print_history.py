@@ -35,7 +35,7 @@ def fresh(with_history_columns=True):
     if not with_history_columns:
         # the pre-HL-M130 shape: strip both new columns from the DDL
         sql = re.sub(r",\s*--[^\n]*\n\s*--[^\n]*\n\s*keep_history[^\n]*", "", sql)
-        sql = re.sub(r",\s*--[^\n]*\n\s*checked_at\s+TEXT", "", sql)
+        sql = re.sub(r",\s*--[^\n]*\n\s*checked_at\s+TEXT,\s*--[^\n]*\n\s*event\s+TEXT", "", sql)
     con.executescript(sql)
     con.execute("INSERT INTO lists(id,name,position) VALUES('shop','Groceries',1)")
     if with_history_columns:
@@ -67,9 +67,11 @@ client = appmod.app.test_client()
 fresh(with_history_columns=False)
 check("old db lacks checked_at", "checked_at" not in cols("list_items"))
 check("old db lacks keep_history", "keep_history" not in cols("lists"))
+check("old db lacks event", "event" not in cols("list_items"))
 added1 = db.ensure_history_columns(DB)
 added2 = db.ensure_history_columns(DB)
-check("migration adds both columns", sorted(added1) == ["list_items.checked_at", "lists.keep_history"])
+check("migration adds all three columns",
+      sorted(added1) == ["list_items.checked_at", "list_items.event", "lists.keep_history"])
 check("migration second run adds nothing", added2 == [])
 check("existing list survives migration with keep_history 0",
       rows("SELECT keep_history FROM lists WHERE id='shop'")[0][0] == 0)
@@ -113,19 +115,42 @@ check("history page lists the item under its month", "kraken" in hist and re.sea
 check("history filter excludes non-matches", "kraken" not in client.get("/list/prn/history?q=zzz").get_data(as_text=True))
 check("history page 404s on a shopping list", client.get("/list/shop/history").status_code == 404)
 shop = client.get("/list/shop").get_data(as_text=True)
-check("shopping list page unchanged in shape (category select, no Printed)",
-      "Category" in shop and "Printed" not in shop)
+check("shopping list page unchanged in shape (category select, no Printed, no Event field)",
+      "Category" in shop and "Printed" not in shop and 'name="event"' not in shop)
+
+# 5b. events: add with an event; open items group General first, then by event
+client.post("/list/prn/add", data={"name": "falcon"})
+client.post("/list/prn/add", data={"name": "pig", "event": "Nutcracker"})
+client.post("/list/prn/add", data={"name": "bat", "event": "Akshan"})
+check("event stored on add", rows("SELECT event FROM list_items WHERE name='pig'")[0][0] == "Nutcracker")
+check("blank event stored as NULL", rows("SELECT event FROM list_items WHERE name='falcon'")[0][0] is None)
+page = client.get("/list/prn").get_data(as_text=True)
+pos = [page.find('<div class="cat">%s</div>' % g) for g in ("General", "Nutcracker", "Akshan")]
+check("groups shown General, then events in order added", -1 not in pos and pos == sorted(pos))
+check("event suggestions offered", '<option value="Nutcracker">' in page)
+check("history filter matches the event", "kraken" not in client.get("/list/prn/history?q=Nutcracker").get_data(as_text=True))
 
 # 6. import: classification and a real write into a fresh db
-sample = ["Cats - DONE", "Bag - DOESNT WORK", "", "===", "FOR Fair", "===", "Nutcracker:",
-          "3 - Green legs", "Owl - blue -", "", "", "Loose item"]
+sample = ["Cats - DONE", "Bag - DOESNT WORK", "", "===", "FOR Fair", "===", "Old owl", "Older owl",
+          "===", "GENERAL", "===", "Falcon - 2", "", "Nutcracker:", "3 - Green legs", "Owl - blue -",
+          "", "", "Pig", "Akshan:", "Bat frame"]
 c = ipl.classify(sample)
 fates = [x[1] for x in c]
-check("import classifies each line", fates == ["printed", "open", "blank", "sep", "header", "sep",
-                                               "header", "open", "open", "blank", "blank", "open"])
-check("number-led line stays whole and tagged", c[7][2] == "3 - Green legs" and c[7][3] == "[Nutcracker]")
-check("trailing dash dropped from notes", c[8][2] == "Owl" and c[8][3] == "[Nutcracker] blue")
-check("two blank lines end a section", c[11][3] is None)
+check("import classifies each line", fates == ["printed", "printed", "blank", "sep", "header", "sep",
+                                               "printed", "printed", "sep", "boundary", "sep", "open", "blank",
+                                               "header", "open", "open", "blank", "blank", "open",
+                                               "header", "open"])
+check("above GENERAL a non-DONE line is history with its note", c[1][2] == "Bag" and c[1][3] == "DOESNT WORK")
+check("below GENERAL before a subdivider is general", c[11][4] is None and c[11][2] == "Falcon")
+check("number-led line stays whole, under its event", c[14][2] == "3 - Green legs" and c[14][4] == "Nutcracker")
+check("trailing dash dropped from notes", c[15][2] == "Owl" and c[15][3] == "blue")
+check("an event runs to the next subdivider, across blank lines", c[18][4] == "Nutcracker")
+check("next subdivider starts a new event", c[20][4] == "Akshan")
+try:
+    ipl.classify(["Cats - DONE", "Pig"])
+    check("no GENERAL banner stops the import", False)
+except SystemExit as e:
+    check("no GENERAL banner stops the import", "GENERAL" in str(e))
 fresh()
 con = sqlite3.connect(DB); con.execute("DELETE FROM lists WHERE id='prn'"); con.commit(); con.close()
 src = os.path.join(TMP, "list.txt")
@@ -133,12 +158,49 @@ open(src, "w", encoding="utf-8").write("\n".join(sample))
 ipl.main(["x", src, "--apply"])
 got = rows("""SELECT SUM(li.checked=1), SUM(li.checked=0), MAX(l.keep_history) FROM list_items li
               JOIN lists l ON l.id=li.list_id WHERE l.name='To print'""")[0]
-check("import writes 1 printed and 4 open into a history list", tuple(got) == (1, 4, 1))
+check("import writes 4 printed and 5 open into a history list", tuple(got) == (4, 5, 1))
+check("import stores events", rows("SELECT COUNT(*) FROM list_items WHERE event='Nutcracker'")[0][0] == 3)
 try:
     ipl.main(["x", src, "--apply"])
-    check("import refuses a second run", False)
+    check("import refuses a second run without --replace", False)
 except SystemExit as e:
-    check("import refuses a second run", "already exists" in str(e))
+    check("import refuses a second run without --replace", "already exists" in str(e))
+ipl.main(["x", src, "--apply", "--replace"])
+check("--replace leaves exactly one To print list with the same counts",
+      rows("SELECT COUNT(*) FROM lists WHERE name='To print'")[0][0] == 1 and
+      tuple(rows("""SELECT SUM(li.checked=1), SUM(li.checked=0) FROM list_items li JOIN lists l
+                    ON l.id=li.list_id WHERE l.name='To print'""")[0]) == (4, 5))
+lid = rows("SELECT id FROM lists WHERE name='To print'")[0][0]
+check("import records its counts in meta", rows("SELECT value FROM meta WHERE key=?", "print_import:" + lid)[0][0] == "4,5")
+
+
+def replace_refused(label):
+    try:
+        ipl.main(["x", src, "--apply", "--replace"])
+        check(label, False)
+    except SystemExit as e:
+        check(label, "changed since its import" in str(e))
+
+
+# an untick of an imported printed item leaves no date, so only the recorded counts catch it
+cats = rows("SELECT id FROM list_items WHERE list_id=? AND name='Cats'", lid)[0][0]
+con = sqlite3.connect(DB); con.execute("UPDATE list_items SET checked=0 WHERE id=?", (cats,)); con.commit(); con.close()
+replace_refused("--replace refuses after an untick (counts differ)")
+con = sqlite3.connect(DB); con.execute("UPDATE list_items SET checked=1 WHERE id=?", (cats,)); con.commit(); con.close()
+client.post("/list/%s/add" % lid, data={"name": "new since import"})   # same second as the import
+replace_refused("--replace refuses after an add, even in the import's second")
+check("refused --replace changed nothing",
+      rows("SELECT COUNT(*) FROM list_items WHERE name='new since import'")[0][0] == 1)
+client.post("/item/%d/toggle" % rows("SELECT id FROM list_items WHERE name='new since import'")[0][0])
+replace_refused("--replace refuses after a tick")
+# a list from an import that recorded no counts (the first live import) still replaces when untouched
+fresh()
+con = sqlite3.connect(DB); con.execute("DELETE FROM lists WHERE id='prn'"); con.commit(); con.close()
+ipl.main(["x", src, "--apply"])
+con = sqlite3.connect(DB); con.execute("DELETE FROM meta WHERE key LIKE 'print_import:%'"); con.commit(); con.close()
+ipl.main(["x", src, "--apply", "--replace"])
+check("--replace works on an untouched list with no recorded counts",
+      rows("SELECT COUNT(*) FROM lists WHERE name='To print'")[0][0] == 1)
 
 # 7. control: this must fail, proving FAIL is reported
 check("CONTROL (expected to fail)", False)

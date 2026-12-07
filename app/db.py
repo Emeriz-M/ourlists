@@ -10,6 +10,7 @@ DB_PATH = os.environ.get("OURLISTS_DB", os.path.join(os.path.dirname(os.path.abs
 HISTORY_COLUMNS = [
     ("lists", "keep_history", "INTEGER NOT NULL DEFAULT 0 CHECK (keep_history IN (0,1))"),
     ("list_items", "checked_at", "TEXT"),
+    ("list_items", "event", "TEXT"),
 ]
 
 

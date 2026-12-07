@@ -20,7 +20,7 @@
       <form class="t" method="post" action="{{ url_for('item_toggle', iid=i.id) }}">
         <input type="hidden" name="back" value="history">
         <button class="row" type="submit"><span class="box"></span>
-          <span>{{ i.name }}{% if i.details %}<span class="det"> — {{ i.details }}</span>{% endif %}{% if i.checked_at %}<span class="det"> ({{ i.checked_at[:10] }})</span>{% endif %}</span>
+          <span>{{ i.name }}{% if i.details %}<span class="det"> — {{ i.details }}</span>{% endif %}{% if i.event %}<span class="det"> · {{ i.event }}</span>{% endif %}{% if i.checked_at %}<span class="det"> ({{ i.checked_at[:10] }})</span>{% endif %}</span>
         </button>
       </form>
     </div>

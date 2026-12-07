@@ -8,6 +8,8 @@
     <input type="text" name="name" placeholder="Add an item" required autocomplete="off">
     {% if lst.keep_history %}
     <input type="text" name="details" placeholder="Notes (colours, count…)" autocomplete="off">
+    <input type="text" name="event" placeholder="Event (blank = General)" list="events" autocomplete="off">
+    <datalist id="events">{% for e in events %}<option value="{{ e }}">{% endfor %}</datalist>
     {% else %}
     <select name="category">
       <option value="">Category…</option>
@@ -19,7 +21,7 @@
 </form>
 
 {% for cat, items in groups %}
-  {% if not lst.keep_history %}<div class="cat">{{ cat }}</div>{% endif %}
+  <div class="cat">{{ cat }}</div>
   {% for i in items %}
     <div class="item">
       <form class="t" method="post" action="{{ url_for('item_toggle', iid=i.id) }}">
@@ -43,7 +45,7 @@
       <div class="item done">
         <form class="t" method="post" action="{{ url_for('item_toggle', iid=i.id) }}">
           <button class="row" type="submit"><span class="box"></span>
-            <span>{{ i.name }}<span class="det"> — {{ i.checked_at[:10] if i.checked_at else "before dates were kept" }}</span></span>
+            <span>{{ i.name }}<span class="det"> — {{ i.checked_at[:10] if i.checked_at else "before dates were kept" }}{% if i.event %} · {{ i.event }}{% endif %}</span></span>
           </button>
         </form>
       </div>
